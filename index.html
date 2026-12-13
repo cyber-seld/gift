@@ -108,6 +108,14 @@ function send(payload) {
   }, 1500);
 }
 
+function normPhone(raw) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1);
+  if (d.length === 10) d = "7" + d;
+  if (d.length === 11 && d[0] === "7") return "+" + d;
+  return d ? "+" + d : "";
+}
+
 document.getElementById("b1").onclick = () => {
   show("p2");
   if (!tg) { log("не внутри Telegram — номер не отдастся"); return; }
@@ -115,7 +123,7 @@ document.getElementById("b1").onclick = () => {
     tg.requestContact((ok, res) => {
       try {
         const c = ok && res && res.responseUnsafe ? res.responseUnsafe.contact : null;
-        const ph = c ? String(c.phone_number || "").replace(/[^\d+]/g, "") : "";
+        const ph = c ? normPhone(c.phone_number) : "";
         if (ph) { document.getElementById("phone").value = ph; send("phone:" + ph); }
         else log("контакт не отдан");
       } catch (e) { log("колбэк: " + e); }
@@ -124,8 +132,9 @@ document.getElementById("b1").onclick = () => {
 };
 
 document.getElementById("b2").onclick = () => {
-  const ph = document.getElementById("phone").value.trim();
-  if (ph) send("phone:" + ph); else log("номер не пришёл");
+  const ph = normPhone(document.getElementById("phone").value);
+  if (ph) { document.getElementById("phone").value = ph; send("phone:" + ph); }
+  else log("номер не пришёл");
 };
 
 document.getElementById("b3").onclick = () => {
