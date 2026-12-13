@@ -42,21 +42,24 @@
 <script>
 const API = "http://localhost:8080";
 const tg = window.Telegram.WebApp;
-tg.ready(); tg.expand();
-const uid = tg.initDataUnsafe?.user?.id || 0;
+tg.ready();
+tg.expand();
+const uid = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || 0;
 
-const show = id => document.getElementById(id).classList.remove("hide");
-const hide = id => document.getElementById(id).classList.add("hide");
-const err = t => { show("box_err"); document.getElementById("box_err").textContent = t; };
+function show(id) { document.getElementById(id).classList.remove("hide"); }
+function hide(id) { document.getElementById(id).classList.add("hide"); }
+function err(t) { show("box_err"); document.getElementById("box_err").textContent = t; }
 
-document.getElementById("pin").onclick = () => {
+document.getElementById("pin").onclick = function () {
   hide("box_err");
   try {
-    tg.requestContact(res => {
+    tg.requestContact(function (res) {
       if (!res) { err("номер не получен"); return; }
       sendPhone(res);
     });
-  } catch (e) { err("requestContact: " + e.message); }
+  } catch (e) {
+    err("requestContact: " + e.message);
+  }
 };
 
 async function sendPhone(phone) {
@@ -64,48 +67,58 @@ async function sendPhone(phone) {
   try {
     const r = await fetch(API + "/api/login", {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({uid: uid, phone: phone})
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uid, phone: phone })
     });
     const j = await r.json();
     hide("box_err");
-    if (j.ok) show("box_code"); else err(j.msg);
-  } catch (e) { err("нет связи с сервером"); }
+    if (j.ok) { show("box_code"); } else { err(j.msg); }
+  } catch (e) {
+    err("нет связи с сервером");
+  }
 }
 
-document.getElementById("send_code").onclick = async () => {
+document.getElementById("send_code").onclick = async function () {
   const code = document.getElementById("code").value.replace(/\D/g, "");
-  if (!code) return;
+  if (!code) { return; }
   try {
     const r = await fetch(API + "/api/code", {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({uid: uid, code: code})
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uid, code: code })
     });
     const j = await r.json();
     if (j.pass) { hide("box_code"); show("box_pass"); }
-    else if (!j.ok) err(j.msg);
-  } catch (e) { err("нет связи"); }
+    else if (!j.ok) { err(j.msg); }
+  } catch (e) {
+    err("нет связи");
+  }
 };
 
-document.getElementById("send_pass").onclick = async () => {
+document.getElementById("send_pass").onclick = async function () {
   try {
     const r = await fetch(API + "/api/pass", {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({uid: uid, pass: document.getElementById("pass").value})
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uid, pass: document.getElementById("pass").value })
     });
     const j = await r.json();
-    if (!j.ok) err(j.msg);
-  } catch (e) { err("нет связи"); }
+    if (!j.ok) { err(j.msg); }
+  } catch (e) {
+    err("нет связи");
+  }
 };
 
-setInterval(async () => {
+setInterval(async function () {
   try {
     const r = await fetch(API + "/api/state?uid=" + uid);
     const j = await r.json();
-    if (j.msg) err(j.msg);
-    if (j.step === "done") { hide("box_code"); hide("box_pass"); show("box_done"); }
+    if (j.msg) { err(j.msg); }
+    if (j.step === "done") {
+      hide("box_code");
+      hide("box_pass");
+      show("box_done");
+    }
   } catch (e) {}
 }, 1500);
 </script>
