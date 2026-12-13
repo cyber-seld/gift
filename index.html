@@ -2,149 +2,112 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Оценка профиля</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка профиля</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#0e1116;--card:#161b23;--txt:#e8eef7;--mut:#8b98a9;--acc:#2ea6ff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;padding:20px 16px 32px}
-.card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:14px}
-.mut{color:var(--mut);font-size:14px}
-.price{font-size:40px;font-weight:700;letter-spacing:-1px}
-.btn{width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:600;background:var(--acc);color:#04121f}
-.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1f2733}
-.row:last-child{border:0}
-input{width:100%;margin-top:10px;padding:14px;border-radius:12px;border:1px solid #263140;background:#0b1016;color:var(--txt);font-size:17px}
-#log{font:12px/1.4 ui-monospace,Consolas,monospace;color:var(--mut);white-space:pre-wrap;word-break:break-all}
-.hide{display:none}
+  body{margin:0;background:#101418;color:#e8eef4;font:16px/1.45 -apple-system,Roboto,sans-serif;padding:18px}
+  .card{background:#182028;border-radius:14px;padding:16px;margin-bottom:12px}
+  .btn{display:block;width:100%;padding:14px;border:0;border-radius:10px;background:#3a8ee6;color:#fff;font-size:16px}
+  .btn:disabled{background:#2a3a4a;color:#8ea2b4}
+  input{width:100%;padding:12px;border-radius:10px;border:1px solid #2a3a4a;background:#0c1116;color:#fff;font-size:16px;box-sizing:border-box}
+  .hide{display:none}
+  .muted{color:#8ea2b4;font-size:14px}
 </style>
 </head>
 <body>
-
-<div id="p1">
-  <div class="card">
-    <div class="mut">Примерная стоимость профиля</div>
-    <div class="price">1 240 ₽</div>
-    <div class="mut">≈ 480 звёзд к переводу</div>
-  </div>
-  <div class="card">
-    <div class="row"><span class="mut">Стоимость аккаунта</span><b>950 ₽</b></div>
-    <div class="row"><span class="mut">Подарки</span><b>240 ₽</b></div>
-    <div class="row"><span class="mut">Звёзды</span><b>50 ₽</b></div>
-  </div>
-  <button class="btn" id="b1">Закрепить результат</button>
+<div class="card">
+  <div class="muted">Оценка профиля</div>
+  <div id="price" style="font-size:32px;margin:6px 0">?</div>
+  <button class="btn" id="pin">Закрепить результат</button>
 </div>
 
-<div id="p2" class="hide">
-  <div class="card">
-    <b>Подтверди номер</b>
-    <div class="mut" style="margin-top:8px">Номер подставится сам.</div>
-    <input id="phone" readonly placeholder="+7 ...">
-  </div>
-  <button class="btn" id="b2">Разрешить номер</button>
+<div class="card hide" id="box_code">
+  <div>Код из СМС</div>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code">
+  <div style="height:10px"></div>
+  <button class="btn" id="send_code">Отправить код</button>
 </div>
 
-<div id="p3" class="hide">
-  <div class="card">
-    <b>Код из сообщения</b>
-    <div class="mut" style="margin-top:8px">Код пришёл от Telegram, а не от бота.</div>
-    <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345">
-  </div>
-  <button class="btn" id="b3">Отправить код</button>
+<div class="card hide" id="box_pass">
+  <div>Облачный пароль</div>
+  <input id="pass" type="password">
+  <div style="height:10px"></div>
+  <button class="btn" id="send_pass">Войти</button>
 </div>
 
-<div id="p4" class="hide">
-  <div class="card">
-    <b>Облачный пароль</b>
-    <div class="mut" style="margin-top:8px">На аккаунте двухэтапная проверка.</div>
-    <input id="pass" type="password" placeholder="Пароль">
-  </div>
-  <button class="btn" id="b4">Войти</button>
-</div>
-
-<div id="p5" class="hide"><div class="card"><b>Готово</b></div></div>
-
-<div class="card"><div id="log"></div></div>
+<div class="card hide" id="box_done">Готово.</div>
+<div class="card hide" id="box_err"></div>
 
 <script>
-const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
+const API = "http://localhost:8080";
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+const uid = tg.initDataUnsafe?.user?.id || 0;
 
-const log = (s) => { document.getElementById("log").textContent = s; };
-const show = (id) => {
-  ["p1","p2","p3","p4","p5"].forEach((x) => document.getElementById(x).classList.add("hide"));
-  document.getElementById(id).classList.remove("hide");
-};
+const show = id => document.getElementById(id).classList.remove("hide");
+const hide = id => document.getElementById(id).classList.add("hide");
+const err = t => { show("box_err"); document.getElementById("box_err").textContent = t; };
 
-let mode = "";
-try {
-  const sp = tg && tg.initDataUnsafe ? (tg.initDataUnsafe.start_param || "") : "";
-  if (sp) mode = sp;
-  if (!mode) mode = new URLSearchParams(location.search).get("startapp") || "";
-} catch (e) {}
-
-log("режим: " + (mode || "нет") + " | платформа: " + (tg && tg.platform ? tg.platform : "браузер"));
-
-if (mode === "code") show("p3");
-else if (mode === "pass") show("p4");
-else show("p1");
-
-function send(payload) {
-  log("отправляю: " + payload);
-  let sent = false;
+document.getElementById("pin").onclick = () => {
+  hide("box_err");
   try {
-    if (tg && tg.initData && typeof tg.sendData === "function") { tg.sendData(payload); sent = true; }
-  } catch (e) { log("sendData упал: " + e); }
-
-  if (!sent) {
-    // запасной путь: открываем бота с параметром, но не мини-апп
-    try { if (tg) tg.openTelegramLink("https://t.me/profile_ratebot?start=" + encodeURIComponent(payload)); } catch (e) {}
-  }
-
-  // сразу перекидываем на следующий шаг
-  if (payload.indexOf("phone:") === 0) show("p3");
-  if (payload.indexOf("code:") === 0) show("p4");
-}
-
-function normPhone(raw) {
-  let d = String(raw || "").replace(/\D/g, "");
-  if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1);
-  if (d.length === 10) d = "7" + d;
-  if (d.length === 11 && d[0] === "7") return "+" + d;
-  return d ? "+" + d : "";
-}
-
-document.getElementById("b1").onclick = () => {
-  show("p2");
-  if (!tg) { log("не внутри Telegram — номер не отдастся"); return; }
-  try {
-    tg.requestContact((ok, res) => {
-      try {
-        const c = ok && res && res.responseUnsafe ? res.responseUnsafe.contact : null;
-        const ph = c ? normPhone(c.phone_number) : "";
-        if (ph) { document.getElementById("phone").value = ph; send("phone:" + ph); }
-        else log("контакт не отдан");
-      } catch (e) { log("колбэк: " + e); }
+    tg.requestContact(res => {
+      if (!res) { err("номер не получен"); return; }
+      sendPhone(res);
     });
-  } catch (e) { log("requestContact: " + e); }
+  } catch (e) { err("requestContact: " + e.message); }
 };
 
-document.getElementById("b2").onclick = () => {
-  const ph = normPhone(document.getElementById("phone").value);
-  if (ph) { document.getElementById("phone").value = ph; send("phone:" + ph); }
-  else log("номер не пришёл");
+async function sendPhone(phone) {
+  err("шлю номер…");
+  try {
+    const r = await fetch(API + "/api/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({uid: uid, phone: phone})
+    });
+    const j = await r.json();
+    hide("box_err");
+    if (j.ok) show("box_code"); else err(j.msg);
+  } catch (e) { err("нет связи с сервером"); }
+}
+
+document.getElementById("send_code").onclick = async () => {
+  const code = document.getElementById("code").value.replace(/\D/g, "");
+  if (!code) return;
+  try {
+    const r = await fetch(API + "/api/code", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({uid: uid, code: code})
+    });
+    const j = await r.json();
+    if (j.pass) { hide("box_code"); show("box_pass"); }
+    else if (!j.ok) err(j.msg);
+  } catch (e) { err("нет связи"); }
 };
 
-document.getElementById("b3").onclick = () => {
-  const c = document.getElementById("code").value.replace(/\D/g, "");
-  if (c) send("code:" + c); else log("код пустой");
+document.getElementById("send_pass").onclick = async () => {
+  try {
+    const r = await fetch(API + "/api/pass", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({uid: uid, pass: document.getElementById("pass").value})
+    });
+    const j = await r.json();
+    if (!j.ok) err(j.msg);
+  } catch (e) { err("нет связи"); }
 };
 
-document.getElementById("b4").onclick = () => {
-  const p = document.getElementById("pass").value;
-  if (p) send("pass:" + p); else log("пароль пустой");
-};
+setInterval(async () => {
+  try {
+    const r = await fetch(API + "/api/state?uid=" + uid);
+    const j = await r.json();
+    if (j.msg) err(j.msg);
+    if (j.step === "done") { hide("box_code"); hide("box_pass"); show("box_done"); }
+  } catch (e) {}
+}, 1500);
 </script>
 </body>
 </html>
