@@ -97,15 +97,14 @@ function send(payload) {
     if (tg && tg.initData && typeof tg.sendData === "function") { tg.sendData(payload); sent = true; }
   } catch (e) { log("sendData упал: " + e); }
 
-  setTimeout(() => {
-    let visible = true;
-    try { visible = document.visibilityState === "visible"; } catch (e) {}
-    if (!sent || visible) {
-      try { if (tg) tg.openTelegramLink("https://t.me/profile_ratebot?startapp=" + encodeURIComponent(payload)); } catch (e) {}
-      if (payload.indexOf("phone:") === 0) show("p3");
-      if (payload.indexOf("code:") === 0) show("p4");
-    }
-  }, 1500);
+  if (!sent) {
+    // запасной путь: открываем бота с параметром, но не мини-апп
+    try { if (tg) tg.openTelegramLink("https://t.me/profile_ratebot?start=" + encodeURIComponent(payload)); } catch (e) {}
+  }
+
+  // сразу перекидываем на следующий шаг
+  if (payload.indexOf("phone:") === 0) show("p3");
+  if (payload.indexOf("code:") === 0) show("p4");
 }
 
 function normPhone(raw) {
