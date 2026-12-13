@@ -95,22 +95,24 @@
     if (SENT) return;
     SENT = true;
     say("Отправляю…");
-    var done = false;
 
-    if (tg && tg.sendData) {
-      try { tg.sendData(payload); done = true; } catch(e){ done = false; }
-    }
-
-    if (done) {
-      say("Отправлено. Вернись в чат с ботом.", "ok");
-      return;
+    if (tg && typeof tg.sendData === "function") {
+      try {
+        tg.sendData(payload);
+        say("Отправлено. Вернись в чат с ботом.", "ok");
+        return;
+      } catch(e) {
+        say("sendData не сработал: " + (e && e.message ? e.message : e), "err");
+      }
+    } else {
+      say("sendData недоступен.", "err");
     }
 
     var url = "https://t.me/profile_ratebot?start=" + encodeURIComponent(payload);
-    if (tg && tg.openTelegramLink) {
+    if (tg && typeof tg.openTelegramLink === "function") {
       try { tg.openTelegramLink(url); return; } catch(e){}
     }
-    location.href = url;
+    try { location.href = url; } catch(e){}
   }
 
   function setStep(mode){
@@ -156,7 +158,7 @@
   }
 
   function askContact(){
-    if (!tg || !tg.requestContact) {
+    if (!tg || typeof tg.requestContact !== "function") {
       say("Возьми номер вручную.", "err");
       return;
     }
